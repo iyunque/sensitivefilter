@@ -1,0 +1,36 @@
+
+server:
+  port: 8080
+  mode: "debug"
+
+database:
+  type: "mysql"
+  host: "localhost"
+  port: 3306
+  username: "root"
+  password: "root"
+  database: "sensitive"
+  charset: "utf8mb4"
+  parse_time: true
+  max_idle_conns: 10
+  max_open_conns: 100
+  conn_max_lifetime: 300
+
+filter:
+  sync_interval: "*/30 * * * *"
+  auto_reload: true
+  use_ac_automaton: false # 是否使用AC自动机，默认使用Trie树（性能更好）
+
+log:
+  level: "info"
+  format: "json"
+  output: "stdout"
+
+api:
+  rate_limit: 100
+  enable_cors: true
+
+security:
+  enable_auth: true
+  jwt_secret: "test-secret"
+  token_expire: 24

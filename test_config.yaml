@@ -1,0 +1,35 @@
+
+server:
+  port: 8080
+  mode: "debug"
+
+database:
+  type: "mysql"
+  host: "localhost"
+  port: 3306
+  username: "root"
+  password: ""
+  database: "sensitive_filter_test"
+  charset: "utf8mb4"
+  parse_time: true
+  max_idle_conns: 10
+  max_open_conns: 100
+  conn_max_lifetime: 300
+
+filter:
+  sync_interval: "*/30 * * * *"
+  auto_reload: true
+
+log:
+  level: "info"
+  format: "json"
+  output: "stdout"
+
+api:
+  rate_limit: 100
+  enable_cors: true
+
+security:
+  enable_auth: true
+  jwt_secret: "test-secret"
+  token_expire: 24

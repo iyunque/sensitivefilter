@@ -1,0 +1,50 @@
+# 服务器配置
+server:
+  port: 8080
+  mode: "release" # debug, release, test
+  read_timeout: 30
+  write_timeout: 30
+
+# 数据库配置
+database:
+  type: "sqlite" # 数据库类型: mysql 或 sqlite
+  # MySQL 配置
+  host: "localhost"
+  port: 3306
+  username: "root"
+  password: "root"
+  database: "data/sensitive_filter" # 如果是 sqlite，这里填写数据库文件路径，例如 "data/sensitive_filter.db"
+  charset: "utf8mb4"
+  parse_time: true
+  max_idle_conns: 10
+  max_open_conns: 100
+  conn_max_lifetime: 300
+
+# 敏感词过滤服务配置
+filter:
+  sync_interval: "*/30 * * * *" # 每30分钟同步一次，cron表达式
+  auto_reload: true
+  replace_char: "*" # 默认替换字符
+
+# 日志配置
+log:
+  level: "info" # debug, info, warn, error
+  format: "json" # json, text
+  output: "stdout" # stdout, file
+  file_path: "logs/sensitive-filter.log"
+  max_size: 100 # MB
+  max_backups: 10
+  max_age: 30 # days
+
+# API配置
+api:
+  rate_limit: 100 # 每秒请求数限制
+  enable_cors: true
+  enable_metrics: true
+  enable_swagger: true
+
+# 安全配置
+security:
+  enable_auth: true
+  jwt_secret: "your-jwt-secret-key-here-change-this-in-production"
+  token_expire: 24 # hours
