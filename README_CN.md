@@ -9,7 +9,7 @@
 ### 后端技术栈
 - **语言**: Go 1.19+
 - **Web框架**: Gin
-- **数据库**: MySQL 8.0+
+- **数据库**: MySQL 8.0+ 或 SQLite 3.x
 - **ORM**: GORM
 - **认证**: JWT (JSON Web Token)
 - **配置管理**: YAML配置文件
@@ -114,14 +114,47 @@ CREATE TABLE users (
 CREATE TABLE sensitive_words (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     word VARCHAR(100) NOT NULL UNIQUE,
-    category VARCHAR(50) NOT NULL,
+    category VARCHAR(50) NOT NULL,  -- 兼容旧字段
+    category_id INT UNSIGNED,
     level TINYINT DEFAULT 1,
     is_active BOOLEAN DEFAULT TRUE,
     remark TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_sensitive_words_word (word),
-    INDEX idx_sensitive_words_category (category)
+    INDEX idx_sensitive_words_category (category),
+    INDEX idx_sensitive_words_category_id (category_id),
+    FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL
+);
+```
+
+### 分类表 (categories)
+```sql
+CREATE TABLE categories (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(50) NOT NULL UNIQUE,
+    label VARCHAR(50) NOT NULL,
+    sort_order INT DEFAULT 0,
+    remark VARCHAR(500),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_categories_name (name)
+);
+```
+
+### 登录日志表 (login_logs)
+```sql
+CREATE TABLE login_logs (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNSIGNED NOT NULL,
+    username VARCHAR(50) NOT NULL,
+    ip_address VARCHAR(45),
+    user_agent TEXT,
+    login_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    success BOOLEAN DEFAULT TRUE,
+    INDEX idx_login_logs_user_id (user_id),
+    INDEX idx_login_logs_login_time (login_time),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 ```
 
@@ -171,7 +204,7 @@ CREATE TABLE sensitive_words (
 
 ### 配置示例
 
-#### MySQL配置
+#### MySQL配置（推荐生产环境）
 ```yaml
 database:
   type: "mysql"  # 数据库类型
@@ -183,6 +216,13 @@ database:
   charset: "utf8mb4"
   max_idle_conns: 10
   max_open_conns: 100
+```
+
+#### SQLite配置（推荐开发环境）
+```yaml
+database:
+  type: "sqlite"  # 数据库类型
+  database: "data/sensitive_filter.db"  # SQLite数据库文件路径
 ```
 
 ### 编译说明
@@ -198,7 +238,9 @@ go run cmd/main.go
 
 ### 环境要求
 - Go 1.19+
-- MySQL 8.0+
+- 数据库（二选一）：
+  - MySQL 8.0+（推荐生产环境）
+  - SQLite 3.x（推荐开发环境）
 - Node.js 16+ (前端)
 - Git
 
@@ -351,6 +393,37 @@ server {
 - 响应压缩
 - 异步处理
 
+## SQLite支持
+
+### SQLite优势
+- **零配置**：无需安装数据库服务，开箱即用
+- **轻量级**：单个文件存储所有数据，资源占用少
+- **便携性**：数据库文件易于备份、迁移和共享
+- **开发友好**：适合快速开发和测试环境搭建
+
+### 使用场景
+- **开发环境**：快速搭建本地开发环境，无需安装MySQL
+- **测试环境**：简化测试配置，提高测试效率
+- **小型部署**：轻量级应用部署，减少运维复杂度
+- **原型验证**：快速验证功能，降低验证成本
+
+### 配置说明
+SQLite配置非常简单，只需在配置文件中指定数据库类型和文件路径：
+
+```yaml
+database:
+  type: "sqlite"
+  database: "data/sensitive_filter.db"  # 数据库文件路径
+```
+
+系统会自动创建data目录和数据库文件，并初始化所有表结构。数据库文件将存储在项目根目录下的`data`文件夹中。
+
+### 注意事项
+1. **文件权限**：确保应用对data目录有读写权限
+2. **并发访问**：SQLite在并发写入时性能有限，适合读多写少的场景
+3. **备份策略**：定期备份数据库文件到安全位置
+4. **迁移方案**：可从SQLite轻松迁移到MySQL，支持数据导出导入
+
 ## 安全特性
 
 ### 1. 认证与授权
@@ -392,9 +465,14 @@ server {
 ### 常见问题
 
 1. **数据库连接失败**
-   - 检查数据库配置
-   - 验证数据库用户权限
-   - 检查网络连接
+   - MySQL：
+     - 检查数据库配置
+     - 验证数据库用户权限
+     - 检查网络连接
+   - SQLite：
+     - 检查数据库文件路径权限
+     - 确认data目录是否存在
+     - 验证文件路径配置是否正确
 
 2. **敏感词同步失败**
    - 检查数据库连接
@@ -410,6 +488,12 @@ server {
    - 检查CORS配置
    - 验证API地址
    - 检查网络策略
+
+5. **SQLite数据库问题**
+   - 数据库文件被占用：检查是否有其他进程在使用数据库文件
+   - 磁盘空间不足：检查磁盘剩余空间
+   - 文件权限问题：确保应用有读写权限
+   - 数据库损坏：尝试备份后重新创建数据库
 
 ### 日志查看
 ```bash

@@ -1,7 +1,7 @@
 # 服务器配置
 server:
   port: 8080
-  mode: "release" # debug, release, test
+  mode: "debug" # debug, release, test
   read_timeout: 30
   write_timeout: 30
 
@@ -13,7 +13,7 @@ database:
   port: 3306
   username: "root"
   password: "root"
-  database: "data/sensitive_filter" # 如果是 sqlite，这里填写数据库文件路径，例如 "data/sensitive_filter.db"
+  database: "data/sensitive_filter.db" # 如果是 sqlite，这里填写数据库文件路径，例如 "data/sensitive_filter.db"
   charset: "utf8mb4"
   parse_time: true
   max_idle_conns: 10
