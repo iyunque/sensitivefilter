@@ -84,7 +84,9 @@ go run cmd/main.go
 
 ## 安装部署指南
 
-### 开发环境
+### 后端服务部署
+
+#### 开发环境
 ```bash
 # 1. 安装Go
 # 2. 选择数据库：
@@ -95,7 +97,7 @@ go run cmd/main.go
 go run cmd/main.go
 ```
 
-### 生产环境
+#### 生产环境
 ```bash
 # 1. 编译项目
 go build -o sensitivefilter cmd/main.go
@@ -110,7 +112,7 @@ sudo systemctl enable sensitivefilter
 sudo systemctl start sensitivefilter
 ```
 
-### Docker部署
+#### Docker部署
 ```dockerfile
 FROM golang:1.18-alpine AS builder
 WORKDIR /app
@@ -125,6 +127,173 @@ COPY config/config.yaml ./config/
 EXPOSE 8080
 CMD ["./sensitivefilter"]
 ```
+
+### 前端管理UI部署
+
+#### 前端技术栈
+- **框架**: Vue 3 + Composition API
+- **UI组件库**: Element Plus
+- **状态管理**: Vuex 4
+- **路由**: Vue Router 4
+- **HTTP客户端**: Axios
+- **构建工具**: Vue CLI
+
+#### 开发环境
+```bash
+# 1. 进入前端目录
+cd web
+
+# 2. 安装Node.js依赖
+npm install
+
+# 3. 启动开发服务器
+npm run serve
+```
+
+开发服务器将在 `http://localhost:3000` 启动，并自动代理API请求到后端服务。
+
+#### 生产环境构建
+```bash
+# 1. 进入前端目录
+cd web
+
+# 2. 安装依赖（如果尚未安装）
+npm install
+
+# 3. 构建生产版本
+npm run build
+```
+
+构建完成后，静态文件将生成在 `web/dist` 目录中。
+
+#### 集成部署方案
+
+##### 方案一：前后端分离部署（推荐）
+1. **后端服务**：部署在 `http://api.yourdomain.com:8080`
+2. **前端静态文件**：部署在Nginx或CDN，访问地址为 `http://admin.yourdomain.com`
+3. **配置前端API代理**：修改 `web/vue.config.js` 中的代理配置：
+```javascript
+devServer: {
+  proxy: {
+    '/api': {
+      target: 'http://api.yourdomain.com:8080', // 后端API地址
+      changeOrigin: true
+    }
+  }
+}
+```
+
+##### 方案二：一体化部署
+将前端构建的静态文件放在后端服务的静态目录中，通过后端服务提供前端页面：
+
+1. **构建前端**：
+```bash
+cd web
+npm run build
+```
+
+2. **配置后端静态文件服务**：
+在Go后端代码中添加静态文件服务（如果尚未支持）：
+```go
+// 在main.go中添加
+router.Static("/admin", "./web/dist")
+router.StaticFile("/admin", "./web/dist/index.html")
+```
+
+3. **访问管理界面**：
+通过 `http://yourdomain.com:8080/admin` 访问管理后台
+
+##### 方案三：Docker一体化部署
+创建包含前后端的Docker镜像：
+
+```dockerfile
+# 构建前端
+FROM node:18-alpine AS frontend-builder
+WORKDIR /app
+COPY web/package*.json ./
+RUN npm install
+COPY web/ .
+RUN npm run build
+
+# 构建后端
+FROM golang:1.18-alpine AS backend-builder
+WORKDIR /app
+COPY . .
+RUN go mod download
+RUN go build -o sensitivefilter cmd/main.go
+
+# 最终镜像
+FROM alpine:latest
+WORKDIR /app
+
+# 复制后端二进制文件
+COPY --from=backend-builder /app/sensitivefilter .
+COPY config/config.yaml ./config/
+
+# 复制前端静态文件
+COPY --from=frontend-builder /app/dist ./web/dist
+
+# 暴露端口
+EXPOSE 8080
+
+# 启动命令
+CMD ["./sensitivefilter"]
+```
+
+#### 环境配置
+
+##### 开发环境配置
+1. **API地址配置**：前端开发时默认代理到 `http://localhost:8080`
+2. **环境变量**：可通过 `.env` 文件配置：
+```env
+VUE_APP_API_BASE_URL=http://localhost:8080/api/v1
+VUE_APP_TITLE=敏感词过滤系统管理后台
+```
+
+##### 生产环境配置
+1. **修改API地址**：在构建前设置环境变量：
+```bash
+export VUE_APP_API_BASE_URL=https://api.yourdomain.com/api/v1
+npm run build
+```
+
+2. **Nginx配置示例**：
+```nginx
+server {
+    listen 80;
+    server_name admin.yourdomain.com;
+    
+    location / {
+        root /path/to/web/dist;
+        index index.html;
+        try_files $uri $uri/ /index.html;
+    }
+    
+    location /api/ {
+        proxy_pass http://localhost:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+```
+
+#### 常见问题
+
+1. **前端无法连接后端API**
+   - 检查后端服务是否运行
+   - 验证代理配置是否正确
+   - 检查CORS配置
+
+2. **构建失败**
+   - 检查Node.js版本（需要Node.js 16+）
+   - 清理node_modules重新安装：`rm -rf node_modules && npm install`
+   - 检查网络连接
+
+3. **静态资源404错误**
+   - 检查publicPath配置
+   - 验证Nginx或Web服务器配置
+   - 确保dist目录存在且文件完整
 
 ## 配置说明
 
@@ -178,20 +347,44 @@ sensitivefilter/
 │   └── config.yaml             # 配置文件
 ├── internal/
 │   ├── models/                 # 数据模型
-│   │   └── sensitive_word.go
+│   │   ├── sensitive_word.go
+│   │   ├── category.go
+│   │   ├── user.go
+│   │   └── login_log.go
 │   ├── service/                # 业务逻辑
 │   │   ├── database.go
 │   │   ├── filter_service.go
+│   │   ├── user_service.go
 │   │   └── types.go
 │   ├── handler/                # HTTP处理器
-│   │   └── api_handler.go
-│   └── middleware/             # 中间件
+│   │   ├── api_handler.go
+│   │   ├── category_handler.go
+│   │   └── user_handler.go
+│   ├── middleware/             # 中间件
+│   │   ├── auth.go
+│   │   └── i18n.go
+│   └── i18n/                   # 国际化
+│       └── messages.go
 ├── pkg/
 │   └── trie/                   # Trie树算法
 │       └── trie.go
-├── go.mod                      # Go模块定义
-├── go.sum                      # 依赖校验
-└── README.md                   # 项目说明
+├── web/                        # 前端管理UI
+│   ├── src/
+│   │   ├── api/               # API接口
+│   │   ├── components/        # 公共组件
+│   │   ├── router/           # 路由配置
+│   │   ├── store/            # Vuex状态管理
+│   │   ├── views/            # 页面组件
+│   │   ├── i18n/             # 国际化
+│   │   ├── App.vue           # 根组件
+│   │   └── main.js           # 入口文件
+│   ├── package.json          # 依赖配置
+│   ├── vue.config.js         # Vue配置
+│   └── README.md             # 前端说明文档
+├── test/                      # 测试文件
+├── go.mod                     # Go模块定义
+├── go.sum                     # 依赖校验
+└── README.md                  # 项目说明
 ```
 
 ### SQLite支持
@@ -721,6 +914,12 @@ go run cmd/main.go
 
 ## 版本历史
 
+### v1.1.0 (2026-02-03)
+- 新增前端管理UI（Vue 3 + Element Plus）
+- 完善SQLite数据库支持
+- 更新README文档，增加前端部署说明
+- 优化项目结构说明
+
 ### v1.0.0 (2026-01-31)
 - 初始版本发布
 - 基础敏感词过滤功能
@@ -731,5 +930,5 @@ go run cmd/main.go
 
 ---
 
-**最后更新**: 2026年1月31日
-**版本**: 1.0.0
+**最后更新**: 2026年2月3日
+**版本**: 1.1.0
